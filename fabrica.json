@@ -1,0 +1,1 @@
+{"lang": "kotlin", "package": "io.github.trysac:ktor-plugin-audit", "commands": {"install": [["java", "scripts/Gradle.java", "--quiet", "dependencies"]], "check": [["java", "scripts/Check.java"]]}}
