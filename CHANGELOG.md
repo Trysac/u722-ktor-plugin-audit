@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added Ktor audit plugin with structured events, sensitive data redaction, request ID validation, failure policies, and tamper-evident JSON-lines sink.
 - Initial project structure from the factory utility template.

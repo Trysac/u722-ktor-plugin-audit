@@ -2,25 +2,25 @@
 
 ## Threat model
 
-`io.github.trysac:ktor-plugin-audit` is a pure library without I/O. The main risks are:
+This library writes audit events and, with `JsonLinesSink`, writes files. It does not authenticate the actor or authorize the action; those remain the application's responsibility.
 
-- **Supply chain**: a compromised dependency, Gradle plugin or CI action. Mitigation: standard
-  library only, every plugin and dependency pinned to an exact version in `build.gradle.kts`,
-  every resolved configuration locked in `gradle.lockfile`, the Gradle distribution pinned by its
-  SHA-256, OSV-Scanner over the locked library dependencies and over the whole lockfile in the
-  gates, Dependabot weekly updates, actions pinned by commit SHA, minimal workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: command injection, unsafe deserialization, disabled TLS verification.
-  Mitigation: detekt and the Kotlin compiler with warnings as errors, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; never deserialize untrusted bytes with `ObjectInputStream`;
-  never start a shell with untrusted data.
+Defended:
+
+- Sensitive values in `AuditEvent.details` are redacted before the event is written. Matching is case-insensitive and substring-based for the default keys `password`, `token`, `authorization` and `secret`, plus keys configured in `redact`; nested maps and lists are traversed.
+- `X-Request-Id` is accepted only when it matches `[A-Za-z0-9_-]{1,64}`; any other value is replaced by a generated UUID, so a header containing a line break does not reach the log.
+- `FailurePolicy.DENY` probes the sink before the handler. If the probe throws, the call receives `503 Service Unavailable` and the handler is not run.
+- `JsonLinesSink` serializes writes with a per-instance `Mutex`, and each line carries a `prevHash` and a SHA-256 self-hash. `verifyChain` reports the first line whose chain fields do not match.
+- Request bodies are not recorded by the plugin, and detail values for sensitive keys are replaced with `[redacted]`.
+
+Not defended:
+
+- The actor is whatever the configured `actor` function returns; the plugin does not verify identity, roles or permissions.
+- The hash chain is not signed and uses no secret key. An attacker who can rewrite the file can recompute the whole chain; changes are detectable only if the last hash is kept elsewhere.
+- The file is not encrypted, and access control on the file path is left to the operating system and the application.
+- `JsonLinesSink` uses one mutex per sink instance. Separate sink instances writing the same path are not coordinated.
+- Sink failure handling depends on configuration: `CONTINUE` only calls `onSinkError` and the original response or exception continues; `DENY` only returns `503` when the pre-handler `probe()` fails.
+- The `redact` list is substring-based; a detail key that contains a sensitive word is redacted, and an empty string entry is ignored by the redaction check.
 
 ## Publishing
 
-Releases are git tags; publishing to Maven Central needs a namespace account and a signing key,
-which are never stored in the repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+No release has been uploaded to a registry. Publishing to Maven Central would need a namespace account and a signing key, neither of which is stored in the repository.
