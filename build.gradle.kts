@@ -52,6 +52,10 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("net.jqwik:jqwik:1.10.2")
+    api("io.ktor:ktor-server-core:3.6.3")
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    testImplementation("io.ktor:ktor-server-test-host:3.6.3")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
 // CI-only conformance tier: tests tagged @Tag("conformance") run only when FABRICA_CI=1 (the CI
